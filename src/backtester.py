@@ -103,10 +103,7 @@ class Backtester:
                         self.trades.append(active_trade)
                         active_trade = None
 
-            if active_trade:
-                continue
-
-            # 3. Add New OBs
+            # 3. Add New OBs (always runs, even with active trade)
             if i in obs_by_index:
                 new_obs = obs_by_index[i]
                 for ob in new_obs:
@@ -152,13 +149,22 @@ class Backtester:
                     if is_confirmed:
                         setup.trend_confirmed = True
 
-                # A. Check Invalidation (Structure Break)
+                # Update invalidation level to most recent confirmed swing
+                valid_lows_now = [p for p in lows if p.confirmation_index <= i]
+                valid_highs_now = [p for p in highs if p.confirmation_index <= i]
+
+                if ob.type == 'BULL' and valid_lows_now:
+                    setup.invalidation_level = valid_lows_now[-1].value
+                elif ob.type == 'BEAR' and valid_highs_now:
+                    setup.invalidation_level = valid_highs_now[-1].value
+
+                # A. Check Invalidation (Structure Break) — uses close, not wick
                 if ob.type == 'BULL':
-                    if current_low < setup.invalidation_level:
+                    if current_close < setup.invalidation_level:
                         self.active_setups.remove(setup)
                         continue
                 elif ob.type == 'BEAR':
-                    if current_high > setup.invalidation_level:
+                    if current_close > setup.invalidation_level:
                         self.active_setups.remove(setup)
                         continue
 
@@ -175,8 +181,8 @@ class Backtester:
                         if current_high >= ob.bottom and current_low <= ob.top:
                             setup.entered_zone = True
 
-                # Check Trigger
-                if setup.entered_zone:
+                # Check Trigger (only if no active trade)
+                if setup.entered_zone and not active_trade:
                     triggered = False
                     entry_price = current_close
                     sl_price = setup.invalidation_level
