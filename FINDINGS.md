@@ -287,6 +287,32 @@ Swept RSI thresholds (25-50), trend strengths (0.3-1.0%), SL/TP combinations, ti
 
 ---
 
+### Round 4: Live Forward Test (`live_check.py`) — 7 days (Jan 29 – Feb 5 2026)
+
+Fetched live 1m data from Phemex API and ran G3 Conservative (SL=1.5, RR=2.0) on the most recent 7 days.
+
+#### Results:
+| Metric | Backtest (365d) | Live (7d) |
+|--------|----------------|-----------|
+| Trades/day | 2.3 | 3.9 |
+| Win Rate | 51.4% | 48.0% (12W/13L) |
+| Profit Factor | 2.24 | ~1.2 |
+| Net PnL (1x) | +57.4%/yr | +1.97%/wk |
+| Net PnL ($1k @ 10x) | — | +$132 (+13.2%) |
+| Max drawdown | 3.98% | ~5% |
+
+#### Concerns:
+1. **Profit concentrated in 1 trade** — Feb 4 short (+$199) accounts for ~150% of total profit. Without it, essentially flat.
+2. **Sub-50% WR in practice** — 48% over 7 days vs backtested 51.4%. Small sample, but not confidence-inspiring.
+3. **More trades than expected** — 3.9/day vs 2-3/day target. More exposure for marginal returns.
+4. **Crash week underperformance** — BTC dropped from $88k to $64k. A predominantly short strategy should have printed harder during this. +13% at 10x during a 27% crash is underwhelming.
+5. **Overfitting risk confirmed** — Parameter sweeps were done on full dataset before train/test split. The specific parameter values (RSI<40, trend>0.3%, SL=1.5 ATR, RR=2.0) may be overfit to the backtest period.
+
+#### Verdict:
+Strategy has a real directional edge (trend-following works) but the specific parameterization doesn't hold up convincingly on fresh data. Worth keeping as a building block but not production-ready as-is.
+
+---
+
 ### Why Trend-Following Beats Mean-Reversion on 5m BTC:
 1. **Trends extend** — when 1h is trending, 5m moves in that direction can exceed 2-3x ATR
 2. **Mean-reversion caps out** — range-extreme bounces are real but magnitude is tiny (~0.3% MFE at 1h)
