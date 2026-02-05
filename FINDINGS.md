@@ -204,3 +204,91 @@ First touch vs return visits to the extreme zone shows NO meaningful difference 
 - Round number support/resistance (no effect)
 - Multi-timeframe trend stacking (1h+4h aligned = 51%, useless)
 - Volume dry-up/spike as standalone (1-bar effect only)
+- **Range position mean-reversion as standalone entry** (55-58% directional accuracy does NOT survive any SL/TP configuration — path too noisy, SL gets eaten before edge materializes)
+
+---
+
+## Phase 6: A/B Testing — Strategy Logic Combinations
+
+### Round 1 (`ab_test.py`) — 28 strategy configs
+
+**Critical discovery**: The 55-58% directional accuracy from range position does NOT translate to profitable trades with fixed SL/TP. Every range-position configuration loses money regardless of:
+- R:R ratio (0.5 to 3.0)
+- SL method (ATR, range boundary, fixed %)
+- Exit type (TP, time-based, timeout)
+- Filters (old support, zone consolidation, etc.)
+
+**Only profitable strategy**: 1h trend following (E1) — 45.5% WR, PF 1.62, Net +48.5% over 365 days.
+
+### Round 2 (`ab_test_r2.py`) — 100+ configs across 5 groups
+
+#### Top Strategies (targeting 2-3 trades/day):
+
+| Strategy | Logic | /day | WR | PF | Net PnL | Train→Test Gap |
+|----------|-------|------|-----|-----|---------|---------------|
+| **G3** | 1h trend + RSI<40 pullback | **2.3** | 51.4% | **2.24** | +57.4% | -2.5% |
+| **G5** | Strong trend(>0.5%) + EMA pullback | **3.8** | 49.6% | 2.03 | **+92.3%** | -3.7% |
+| **G2** | 1h trend + EMA pullback | 5.6 | 47.8% | 1.84 | +66.7% | **-1.4%** |
+| G1 (gap=360m) | Pure 1h trend, wide gap | 3.2 | 54.9% | 1.98 | +45.6% | — |
+| G4 | Trend + deep RSI(<30) | 0.3 | 55.0% | 2.71 | +9.8% | +1.6% |
+
+#### SL/TP Optimization (Group J):
+- **Wider SL (2.0 ATR) + higher R:R (2.0-3.0)** is optimal for trend-following
+- Best raw PnL: SL=2.0ATR, RR=3.0 → Net +172.2% (but 8.3/day, 589 timeouts)
+- Trends need room to breathe; tight SL kills the edge
+
+#### Hybrid Confluence (Group I) — Incredible but rare:
+| Hybrid | WR | PF | Trades/year |
+|--------|-----|-----|------------|
+| 1h trend + range 20% + RR 3.0 | 86.7% | 44.9 | 30 |
+| 1h trend + range 30% + EMA pullback | 92.2% | 28.6 | 64 |
+| 1h trend + range 30% + RSI pullback | 93.1% | 21.0 | 28 |
+
+These fire only 0.1-0.2/day but have 86-93% WR. Represent "perfect storm" confluence.
+
+### The Winning Formula
+
+**G3: 1h Trend + RSI Pullback**
+```
+LONG:  1h trend > +0.3% AND 5m RSI < 40
+SHORT: 1h trend < -0.3% AND 5m RSI > 60
+SL:    1.5x ATR
+TP:    2:1 R:R
+Hold:  max 4 hours
+Gap:   min 60 minutes between trades
+```
+- 2.3 trades/day, 51.4% WR, PF 2.24, Net +57.4%/year
+- Avg win: +0.49%, Avg loss: -0.25%
+- Train WR 52.7% → Test WR 50.2% (stable)
+
+### Round 3 (`ab_test_r3.py`) — Deep Parameter Refinement
+
+Swept RSI thresholds (25-50), trend strengths (0.3-1.0%), SL/TP combinations, time-of-day filters, and max hold times across G3 and G5 strategies. Full monthly breakdown, drawdown, and long/short analysis.
+
+#### Top Configurations (2-3 trades/day target):
+
+| Config | /day | WR | PF | Net PnL | Win Months | Max DD |
+|--------|------|-----|-----|---------|------------|--------|
+| **G3 RSI<40 SL=1.5 RR=2.0** | 2.3 | 51.4% | 2.24 | +57.4% | 12/13 | 3.98% |
+| **G3 RSI<40 SL=2.0 RR=3.0** | 2.1 | 31.0% | 1.85 | +99.1% | **13/13** | 6.26% |
+| **G5 trend>0.5 SL=2.0 RR=2.5** | 3.9 | 36.4% | 1.75 | +150.8% | **13/13** | 5.51% |
+
+#### Key Refinement Findings:
+- **RSI threshold**: RSI<40 is the sweet spot — tighter (RSI<30) kills frequency, looser (RSI<50) dilutes quality
+- **Trend strength**: 0.3% minimum works; 0.5%+ gives fewer but higher-quality signals
+- **Time-of-day**: Excluding Asia session (0-7 UTC) improves G3 WR from 51.4% to 54.8%
+- **Long/Short asymmetry**: Shorts slightly outperform longs across all strategies
+- **Max hold**: 4h is optimal; shorter holds miss trend extensions, longer adds noise
+
+#### Strategy Tradeoff:
+- **G3 Conservative** (SL=1.5, RR=2.0): Best risk-adjusted — lowest drawdown, highest WR, most consistent
+- **G3 Aggressive** (SL=2.0, RR=3.0): Best for compounding — 13/13 months profitable, nearly 2x returns
+- **G5** (SL=2.0, RR=2.5): Highest raw PnL — more trades, more exposure, highest returns
+
+---
+
+### Why Trend-Following Beats Mean-Reversion on 5m BTC:
+1. **Trends extend** — when 1h is trending, 5m moves in that direction can exceed 2-3x ATR
+2. **Mean-reversion caps out** — range-extreme bounces are real but magnitude is tiny (~0.3% MFE at 1h)
+3. **SL tolerance** — trend-following can use wider SL because the direction is persistent; mean-reversion signals are too noisy for any fixed SL
+4. **R:R alignment** — 2:1+ R:R naturally suits trend-following (few big wins > many small losses)
